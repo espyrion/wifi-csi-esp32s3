@@ -87,7 +87,7 @@ TX ESP32-S3 -> Wi-Fi ch6 HT20 -> RX ESP32-S3 -> UART0 921600 -> serial_reader.py
 ## Быстрый старт
 
 ```bash
-# склонируйте репозиторий и перейдите в его каталог
+git clone https://github.com/espyrion/wifi-csi-esp32s3.git
 cd wifi-csi-esp32s3
 
 python3.12 -m venv .venv
