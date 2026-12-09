@@ -1,0 +1,11 @@
+{
+  "status": "готово",
+  "version": "v5.3",
+  "target": "esp32s3",
+  "build": "успешно",
+  "downloaded_mb": 2252,
+  "submodules": 1,
+  "bin_kb": 737,
+  "toolchain_installed": true,
+  "comment": "собрано: csi_recv.bin 737 КБ, образ esp32s3"
+}

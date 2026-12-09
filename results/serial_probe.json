@@ -1,0 +1,23 @@
+{
+  "samples_file": "docs/samples.txt",
+  "lines_total": 204,
+  "accepted": 199,
+  "dropped": 5,
+  "dropped_detail": "4 отладочные строки ESP-IDF + 1 битая строка CSI (известный дефект датасета)",
+  "subcarriers": 64,
+  "csv_columns": 67,
+  "csv_header_head": [
+    "timestamp",
+    "label",
+    "rssi",
+    "sc0",
+    "sc1"
+  ],
+  "timestamp_format_test": {
+    "samples_file": "docs/samples_with_timestamp.txt",
+    "accepted": 50,
+    "dropped": 2,
+    "subcarriers": 64,
+    "label": "walk"
+  }
+}

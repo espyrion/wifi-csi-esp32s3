@@ -1,0 +1,66 @@
+{
+  "npz": "v1_block_feat.npz",
+  "folds": 3,
+  "group_kfold": {
+    "accuracy_mean": 0.6905,
+    "folds": [
+      0.8286,
+      0.4429,
+      0.8
+    ],
+    "classes_in_test_fold": [
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    ]
+  },
+  "stratified_group_kfold": {
+    "accuracy_mean": 0.6524,
+    "folds": [
+      0.4,
+      0.8143,
+      0.7429
+    ],
+    "classes_in_test_fold": [
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    ]
+  }
+}

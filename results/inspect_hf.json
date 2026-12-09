@@ -1,0 +1,28 @@
+{
+  "root": "data/public/hf_wifi_csi",
+  "files": 4831,
+  "total_mb": 281.0,
+  "by_extension": {
+    "": 13,
+    ".md": 1,
+    ".sample": 14,
+    ".pack": 1,
+    ".rev": 1,
+    ".idx": 1,
+    ".data": 4800
+  },
+  "kinds": {
+    "unknown": 1,
+    "csi-log": 5
+  },
+  "subcarriers": 64,
+  "fs_est": 25.0,
+  "labels": {},
+  "n_ids": 0,
+  "dir_labels": 4,
+  "dir_people": 4,
+  "trials": 100,
+  "verdict": [
+    "нет id человека/сессии: деление на обучение и проверку придётся строить по файлу-записи — это допустимо, но надо зафиксировать, по чему"
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "params": {
+    "n_classes": 5,
+    "n_subs": 8,
+    "class_radius": 1.0,
+    "noise_w": 0.12,
+    "records_per_class": 6,
+    "windows_per_record": 20,
+    "est": "RandomForest(300)"
+  },
+  "rows": [
+    {
+      "sigma_b": 0.0,
+      "random_split": 0.9944,
+      "group_kfold": 0.9983,
+      "gap": -0.0039,
+      "folds": [
+        1.0,
+        1.0,
+        0.9917,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "sigma_b": 0.5,
+      "random_split": 1.0,
+      "group_kfold": 0.8783,
+      "gap": 0.1217,
+      "folds": [
+        0.875,
+        0.9583,
+        0.825,
+        0.8917,
+        0.8417
+      ]
+    },
+    {
+      "sigma_b": 1.0,
+      "random_split": 1.0,
+      "group_kfold": 0.8217,
+      "gap": 0.1783,
+      "folds": [
+        0.9917,
+        0.8333,
+        0.825,
+        0.7417,
+        0.7167
+      ]
+    },
+    {
+      "sigma_b": 2.0,
+      "random_split": 1.0,
+      "group_kfold": 0.585,
+      "gap": 0.415,
+      "folds": [
+        0.8333,
+        0.6667,
+        0.6417,
+        0.2917,
+        0.4917
+      ]
+    },
+    {
+      "sigma_b": 3.0,
+      "random_split": 1.0,
+      "group_kfold": 0.445,
+      "gap": 0.555,
+      "folds": [
+        0.775,
+        0.4583,
+        0.5167,
+        0.2083,
+        0.2667
+      ]
+    }
+  ]
+}

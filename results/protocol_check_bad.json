@@ -1,0 +1,68 @@
+{
+  "session": "data/raw/test_session_bad",
+  "meta": {
+    "session_id": "20261119_p9",
+    "date": "2026-11-19",
+    "person": "p9",
+    "person_notes": "рост, одежда, что ещё могло повлиять на сигнал",
+    "room": "lab_301",
+    "tx_rx_distance_m": 2.5,
+    "antenna_height_m": 1.0,
+    "tx_device": "esp32s3",
+    "rx_device": "esp32s3",
+    "firmware": "csi_recv, ESP-IDF v5.3",
+    "wifi_channel": 6,
+    "fs_target": 95,
+    "classes": [
+      {
+        "label": "empty",
+        "duration_s": 3,
+        "repeats": 30
+      },
+      {
+        "label": "walk",
+        "duration_s": 3,
+        "repeats": 30
+      },
+      {
+        "label": "stand",
+        "duration_s": 3,
+        "repeats": 30
+      },
+      {
+        "label": "sit",
+        "duration_s": 3,
+        "repeats": 30
+      },
+      {
+        "label": "wave",
+        "duration_s": 3,
+        "repeats": 30
+      }
+    ],
+    "environment": {
+      "door_closed": true,
+      "other_people": 0,
+      "interference_sources": [
+        "нет"
+      ],
+      "furniture_changed": false
+    },
+    "operator": "Меркушев М. М.",
+    "notes": "синтетическая сессия для проверки валидатора"
+  },
+  "per_class": {
+    "empty": 30,
+    "sit": 29,
+    "stand": 30,
+    "walk": 30,
+    "wave": 20
+  },
+  "problems": [
+    "имена не по протоколу: 1 файлов, например sit1.csv",
+    "sit: файлов 29, по плану 30",
+    "wave: файлов 20, по плану 30"
+  ],
+  "warnings": [],
+  "verdict": "fail"
+}

@@ -1,0 +1,38 @@
+{
+  "npz": "v1.npz",
+  "folds": 3,
+  "epochs": 40,
+  "n_windows": 210,
+  "cnn_raw": {
+    "accuracy": 0.06666666666666667,
+    "folds_list": [
+      0.0,
+      0.2,
+      0.0
+    ]
+  },
+  "cnn_centered": {
+    "accuracy": 0.9238095238095237,
+    "folds_list": [
+      0.9,
+      0.957,
+      0.914
+    ]
+  },
+  "rf_raw": {
+    "accuracy": 0.8142857142857142,
+    "folds_list": [
+      0.843,
+      0.943,
+      0.657
+    ]
+  },
+  "rf_centered": {
+    "accuracy": 0.9047619047619048,
+    "folds_list": [
+      0.829,
+      0.943,
+      0.943
+    ]
+  }
+}
