@@ -254,8 +254,8 @@ def fit_window(window, expect):
     if n_sub != e_sub:
         src = np.linspace(0.0, 1.0, n_sub, dtype=np.float32)
         dst = np.linspace(0.0, 1.0, e_sub, dtype=np.float32)
-        arr = np.stack([np.interp(dst, src, row).astype(np.float32)
-                        for row in arr])
+        arr = np.stack([np.interp(dst, src, arr[:, j]).astype(np.float32)
+                        for j in range(n_t)], axis=1)
     if n_t != e_t:
         src_t = np.linspace(0.0, n_t - 1, n_t, dtype=np.float32)
         dst_t = np.linspace(0.0, n_t - 1, e_t, dtype=np.float32)
@@ -364,13 +364,27 @@ class Recorder:
             if fh is None:
                 return {"ok": False, "error": "запись не идёт",
                         "file": "", "rows": 0, "sec": 0.0}
-            self.t1 = time.time()
+            t1 = time.time()
+            self.t1 = t1
+            t0 = self.t0 if self.t0 is not None else t1
             self.last_path = self.path
             try:
                 fh.flush()
                 os.fsync(fh.fileno())
             finally:
                 fh.close()
+            if self.rows == 0:
+                # поток не дал ни одного пакета — пустой CSV не оставляем
+                empty = str(self.path or "")
+                try:
+                    os.remove(empty)
+                except OSError:
+                    pass
+                return {"ok": False,
+                        "error": "запись пустая: за %.1f с не пришло ни одного "
+                                 "пакета CSI" % max(0.0, t1 - t0),
+                        "file": "", "rows": 0,
+                        "sec": round(t1 - t0, 2)}
             return {
                 "ok": True,
                 "file": os.path.basename(self.path),
@@ -780,6 +794,7 @@ def make_handler(engine, meta, recorder):
                 self._events()
             elif path == "/state":
                 fr = engine.current_frame() or {}
+                fr["mode"] = engine.view_mode   # без задержки кадра SSE
                 self._plain(200, json.dumps(fr, ensure_ascii=False),
                             "application/json; charset=utf-8")
             elif path == "/api/record/download":
