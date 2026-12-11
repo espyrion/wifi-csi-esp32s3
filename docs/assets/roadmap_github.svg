@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-labelledby="rm-title rm-desc">
+  <title id="rm-title">Дорожная карта Wi-Fi CSI: три этапа — готовый стенд, автономный хаб, масштаб на два луча</title>
+  <desc id="rm-desc">Этап 1 закрыт: 26 304 пакета, Macro-F1 0,765, csi_edge.bin 40,6 КБ int8. Этап 2 — автономность за 1–2 месяца: хаб в розетку без ПК, перенос esp_csi_gain_ctrl на IDF 5.5, датасет на 5–10 человек и 3–4 комнаты. Этап 3 — перспектива: 2D-локация по двум лучам, MQTT и Home Assistant, детекция падений отдельным классом.</desc>
+
+  <defs>
+    <pattern id="rm-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.1" fill="#17171B"/>
+    </pattern>
+    <pattern id="rm-room" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#242428"/>
+    </pattern>
+    <radialGradient id="rm-glow" gradientUnits="userSpaceOnUse" cx="120" cy="-30" r="460">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <marker id="rm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#52525B"/>
+    </marker>
+    <marker id="rm-arrow-cy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#38BDF8"/>
+    </marker>
+    <marker id="rm-arrow-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#10B981"/>
+    </marker>
+  </defs>
+
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+    <rect width="1200" height="460" fill="#09090B"/>
+    <rect width="1200" height="460" fill="url(#rm-dots)"/>
+    <rect x="0" y="0" width="760" height="240" fill="url(#rm-glow)"/>
+
+    <!-- header -->
+    <text x="48" y="52" font-size="24" font-weight="700" fill="#FAFAFA" letter-spacing="-0.4">Дорожная карта проекта</text>
+    <text x="48" y="76" font-size="12.5" fill="#71717A">от стенда на столе к автономной сенсорной сети: что уже закрыто, что в работе, что впереди</text>
+
+    <!-- ============ шкала прогресса ============ -->
+    <g font-size="9.5" letter-spacing="1.6" font-weight="600">
+      <text x="48" y="104" fill="#10B981">ЗАКРЫТО</text>
+      <text x="424" y="104" fill="#38BDF8">1–2 МЕСЯЦА</text>
+      <text x="800" y="104" fill="#71717A">ПЕРСПЕКТИВА</text>
+    </g>
+
+    <rect x="48" y="112" width="352" height="6" rx="3" fill="#10B981"/>
+    <rect x="424" y="112" width="352" height="6" rx="3" fill="#18181B"/>
+    <rect x="424" y="112" width="123" height="6" rx="3" fill="#38BDF8"/>
+    <rect x="800" y="112" width="352" height="6" rx="3" fill="#121215" stroke="#27272A" stroke-width="1" stroke-dasharray="4 5"/>
+    <circle cx="400" cy="115" r="5" fill="#10B981"/>
+    <circle cx="547" cy="115" r="5" fill="#38BDF8"/>
+    <circle cx="800" cy="115" r="5" fill="#0E0E11" stroke="#52525B" stroke-width="1.5"/>
+
+    <!-- ============ ЭТАП 1 ============ -->
+    <g>
+      <rect x="48" y="136" width="352" height="290" rx="16" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <circle cx="86" cy="166" r="13" fill="#10B981" fill-opacity="0.14" stroke="#10B981" stroke-width="1.2"/>
+      <text x="86" y="170" font-size="11.5" font-weight="700" fill="#10B981" text-anchor="middle">1</text>
+      <text x="108" y="170" font-size="11" font-weight="700" fill="#10B981" letter-spacing="1.3">ЭТАП 1 · ГОТОВО</text>
+
+      <rect x="68" y="196" width="312" height="110" rx="10" fill="#0D0D10" stroke="#27272A" stroke-width="1"/>
+      <rect x="104" y="233" width="46" height="26" rx="8" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <text x="127" y="250" font-size="11.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">TX</text>
+      <line x1="154" y1="246" x2="170" y2="246" stroke="#52525B" stroke-width="1.5" marker-end="url(#rm-arrow)"/>
+      <rect x="176" y="233" width="46" height="26" rx="8" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <text x="199" y="250" font-size="11.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">RX</text>
+      <line x1="226" y1="246" x2="242" y2="246" stroke="#52525B" stroke-width="1.5" marker-end="url(#rm-arrow)"/>
+      <rect x="248" y="233" width="96" height="26" rx="8" fill="#111114" stroke="#10B981" stroke-width="1.2"/>
+      <text x="296" y="250" font-size="11.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">ПК / C99</text>
+      <text x="224" y="278" font-size="10" fill="#71717A" text-anchor="middle" letter-spacing="1">ПОТОК · ОФЛАЙН-ИНФЕРЕНС</text>
+
+      <circle cx="92" cy="322" r="3.5" fill="#10B981"/>
+      <text x="106" y="326" font-size="12.5" fill="#A1A1AA">26 304 пакета</text>
+      <circle cx="92" cy="358" r="3.5" fill="#10B981"/>
+      <text x="106" y="362" font-size="12.5" fill="#A1A1AA">Macro-F1 0,765</text>
+      <circle cx="92" cy="394" r="3.5" fill="#10B981"/>
+      <text x="106" y="398" font-size="12.5" fill="#A1A1AA">csi_edge.bin · 40,6 КБ int8</text>
+    </g>
+
+    <!-- ============ ЭТАП 2 ============ -->
+    <g>
+      <rect x="424" y="136" width="352" height="290" rx="16" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <circle cx="462" cy="166" r="13" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-width="1.2"/>
+      <text x="462" y="170" font-size="11.5" font-weight="700" fill="#38BDF8" text-anchor="middle">2</text>
+      <text x="484" y="170" font-size="11" font-weight="700" fill="#38BDF8" letter-spacing="1.3">ЭТАП 2 · АВТОНОМНОСТЬ</text>
+      <text x="484" y="184" font-size="9.5" fill="#71717A" letter-spacing="1.4">1–2 МЕСЯЦА</text>
+
+      <rect x="444" y="196" width="312" height="110" rx="10" fill="#0D0D10" stroke="#27272A" stroke-width="1"/>
+      <rect x="525" y="233" width="46" height="26" rx="8" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <text x="548" y="250" font-size="11.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">TX</text>
+      <line x1="575" y1="246" x2="591" y2="246" stroke="#38BDF8" stroke-width="1.5" marker-end="url(#rm-arrow-cy)"/>
+      <rect x="597" y="233" width="118" height="26" rx="8" fill="#0B1A24" stroke="#38BDF8" stroke-width="1.2"/>
+      <text x="656" y="250" font-size="11.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">RX + OLED</text>
+      <text x="656" y="278" font-size="10" fill="#71717A" text-anchor="middle" letter-spacing="1">БЕЗ ПК</text>
+
+      <circle cx="468" cy="322" r="3.5" fill="#38BDF8"/>
+      <text x="482" y="326" font-size="12.5" fill="#A1A1AA">автономный хаб в розетку</text>
+      <circle cx="468" cy="358" r="3.5" fill="#38BDF8"/>
+      <text x="482" y="362" font-size="12.5" fill="#A1A1AA">перенос esp_csi_gain_ctrl на IDF 5.5</text>
+      <circle cx="468" cy="394" r="3.5" fill="#38BDF8"/>
+      <text x="482" y="398" font-size="12.5" fill="#A1A1AA">датасет: 5–10 человек, 3–4 комнаты</text>
+    </g>
+
+    <!-- ============ ЭТАП 3 ============ -->
+    <g>
+      <rect x="800" y="136" width="352" height="290" rx="16" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <circle cx="838" cy="166" r="13" fill="#A1A1AA" fill-opacity="0.12" stroke="#A1A1AA" stroke-width="1.2"/>
+      <text x="838" y="170" font-size="11.5" font-weight="700" fill="#A1A1AA" text-anchor="middle">3</text>
+      <text x="860" y="170" font-size="11" font-weight="700" fill="#A1A1AA" letter-spacing="1.3">ЭТАП 3 · МАСШТАБ</text>
+      <text x="860" y="184" font-size="9.5" fill="#71717A" letter-spacing="1.4">ПЕРСПЕКТИВА</text>
+
+      <rect x="820" y="196" width="312" height="110" rx="10" fill="#0D0D10" stroke="#27272A" stroke-width="1"/>
+      <rect x="836" y="210" width="280" height="82" rx="8" fill="#0B0B0E"/>
+      <rect x="836" y="210" width="280" height="82" rx="8" fill="url(#rm-room)"/>
+      <rect x="836" y="210" width="280" height="82" rx="8" fill="none" stroke="#27272A" stroke-width="1"/>
+
+      <rect x="872" y="266" width="44" height="22" rx="7" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <text x="894" y="281" font-size="10.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">TX</text>
+      <rect x="872" y="216" width="44" height="22" rx="7" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <text x="894" y="231" font-size="10.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">RX1</text>
+
+      <path d="M 894 266 L 894 242" fill="none" stroke="#10B981" stroke-width="1.5" marker-end="url(#rm-arrow-em)"/>
+      <path d="M 920 277 L 1034 277" fill="none" stroke="#10B981" stroke-width="1.5" marker-end="url(#rm-arrow-em)"/>
+      <rect x="1040" y="266" width="48" height="22" rx="7" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <text x="1064" y="281" font-size="10.5" font-weight="600" fill="#FAFAFA" text-anchor="middle">RX2</text>
+
+      <path d="M 932 266 A 12 12 0 0 0 920 254" fill="none" stroke="#3F3F46" stroke-width="1"/>
+      <text x="937" y="261" font-size="9" fill="#71717A">90°</text>
+
+      <circle cx="844" cy="322" r="3.5" fill="#A1A1AA"/>
+      <text x="858" y="326" font-size="12.5" fill="#A1A1AA">2D-локация по двум лучам</text>
+      <circle cx="844" cy="358" r="3.5" fill="#A1A1AA"/>
+      <text x="858" y="362" font-size="12.5" fill="#A1A1AA">MQTT + Home Assistant</text>
+      <circle cx="844" cy="394" r="3.5" fill="#A1A1AA"/>
+      <text x="858" y="398" font-size="12.5" fill="#A1A1AA">детекция падений отдельным классом</text>
+    </g>
+  </g>
+</svg>

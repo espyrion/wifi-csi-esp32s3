@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="pl-title pl-desc">
+  <title id="pl-title">Конвейер обработки Wi-Fi CSI: два ESP32-S3, ESP-NOW, 1D-CNN и два потребителя</title>
+  <desc id="pl-desc">Передатчик ESP32-S3 на канале 6 отправляет по ESP-NOW 100 пакетов в секунду приёмнику со 128 поднесущими OFDM; приёмник отдаёт CSI по UART 921600, далее скользящее среднее 0,3 с с z-score и 1D-CNN CsiNet, а модель применяется в веб-дашборде либо в автономном C99-инференсе на ESP32-S3.</desc>
+
+  <defs>
+    <pattern id="pl-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.1" fill="#17171B"/>
+    </pattern>
+    <radialGradient id="pl-glow" gradientUnits="userSpaceOnUse" cx="110" cy="-40" r="470">
+      <stop offset="0" stop-color="#10B981" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <marker id="pl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#52525B"/>
+    </marker>
+    <marker id="pl-arrow-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#10B981"/>
+    </marker>
+  </defs>
+
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+    <rect width="1200" height="420" fill="#09090B"/>
+    <rect width="1200" height="420" fill="url(#pl-dots)"/>
+    <rect x="0" y="0" width="760" height="260" fill="url(#pl-glow)"/>
+
+    <!-- header -->
+    <text x="48" y="54" font-size="24" font-weight="700" fill="#FAFAFA" letter-spacing="-0.4">Конвейер обработки Wi-Fi CSI</text>
+    <text x="48" y="78" font-size="12.5" fill="#71717A">два ESP32-S3 · ESP-NOW · 1D-CNN · одна модель, два потребителя</text>
+
+    <g font-size="11" fill="#A1A1AA">
+      <circle cx="946" cy="52" r="3.5" fill="#10B981"/>
+      <text x="958" y="56">сбор</text>
+      <circle cx="1004" cy="52" r="3.5" fill="#38BDF8"/>
+      <text x="1016" y="56">модель</text>
+      <circle cx="1074" cy="52" r="4" fill="#062118" stroke="#10B981" stroke-width="1.3"/>
+      <text x="1086" y="56">потребитель</text>
+    </g>
+
+    <!-- ============ row 1: сигнал ============ -->
+    <text x="48" y="100" font-size="10.5" fill="#71717A" letter-spacing="1.8">01 · СБОР СИГНАЛА</text>
+
+    <g>
+      <rect x="48" y="114" width="246" height="96" rx="14" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <rect x="48" y="130" width="3" height="26" rx="1.5" fill="#10B981"/>
+      <text x="72" y="156" font-size="15.5" font-weight="600" fill="#FAFAFA">ESP32-S3 TX</text>
+      <text x="72" y="178" font-size="12.5" fill="#A1A1AA">кан. 6 · HT20</text>
+    </g>
+
+    <g>
+      <rect x="334" y="114" width="246" height="96" rx="14" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <rect x="334" y="130" width="3" height="26" rx="1.5" fill="#10B981"/>
+      <text x="358" y="156" font-size="15.5" font-weight="600" fill="#FAFAFA">ESP-NOW</text>
+      <text x="358" y="178" font-size="12.5" fill="#A1A1AA">100 п/с · 10 мс</text>
+    </g>
+
+    <g>
+      <rect x="620" y="114" width="246" height="96" rx="14" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <rect x="620" y="130" width="3" height="26" rx="1.5" fill="#10B981"/>
+      <text x="644" y="156" font-size="15.5" font-weight="600" fill="#FAFAFA">ESP32-S3 RX</text>
+      <text x="644" y="178" font-size="12.5" fill="#A1A1AA">128 поднесущих OFDM</text>
+    </g>
+
+    <g>
+      <rect x="906" y="114" width="246" height="96" rx="14" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <rect x="906" y="130" width="3" height="26" rx="1.5" fill="#38BDF8"/>
+      <text x="930" y="156" font-size="15.5" font-weight="600" fill="#FAFAFA">UART 921 600</text>
+      <text x="930" y="178" font-size="12.5" fill="#A1A1AA">GPIO43/44 · 8N1</text>
+    </g>
+
+    <g stroke="#52525B" stroke-width="1.5" fill="none">
+      <line x1="300" y1="162" x2="326" y2="162" marker-end="url(#pl-arrow)"/>
+      <line x1="586" y1="162" x2="612" y2="162" marker-end="url(#pl-arrow)"/>
+      <line x1="872" y1="162" x2="898" y2="162" marker-end="url(#pl-arrow)"/>
+    </g>
+
+    <!-- переход между рядами: вниз по правому краю, по межрядью, вниз по левому полю -->
+    <path d="M 1029 210 L 1029 232 L 28 232 L 28 330 L 42 330" fill="none" stroke="#52525B" stroke-width="1.5" marker-end="url(#pl-arrow)"/>
+
+    <!-- ============ row 2: обработка ============ -->
+    <text x="48" y="266" font-size="10.5" fill="#71717A" letter-spacing="1.8">02 · ОБРАБОТКА И ПРИМЕНЕНИЕ</text>
+
+    <g>
+      <rect x="48" y="282" width="246" height="96" rx="14" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <rect x="48" y="298" width="3" height="26" rx="1.5" fill="#38BDF8"/>
+      <text x="72" y="324" font-size="15.5" font-weight="600" fill="#FAFAFA">MA 0,3 с + z-score</text>
+      <text x="72" y="346" font-size="12.5" fill="#A1A1AA">окно 128×100 · шаг 50</text>
+    </g>
+
+    <g>
+      <rect x="334" y="282" width="246" height="96" rx="14" fill="#111114" stroke="#27272A" stroke-width="1"/>
+      <rect x="334" y="298" width="3" height="26" rx="1.5" fill="#38BDF8"/>
+      <text x="358" y="324" font-size="15.5" font-weight="600" fill="#FAFAFA">1D-CNN (CsiNet)</text>
+      <text x="358" y="346" font-size="12.5" fill="#A1A1AA">41 124 парам. · 168 КБ</text>
+    </g>
+
+    <g>
+      <rect x="620" y="282" width="246" height="96" rx="14" fill="#062118" stroke="#10B981" stroke-width="1.5"/>
+      <circle cx="639" cy="324" r="3.5" fill="#10B981"/>
+      <text x="653" y="329" font-size="15.5" font-weight="600" fill="#FAFAFA">Веб-дашборд</text>
+      <text x="653" y="351" font-size="12.5" fill="#A1A1AA">SSE 18 к/с · офлайн</text>
+    </g>
+
+    <g>
+      <rect x="906" y="282" width="246" height="96" rx="14" fill="#062118" stroke="#10B981" stroke-width="1.5"/>
+      <circle cx="925" cy="324" r="3.5" fill="#10B981"/>
+      <text x="939" y="329" font-size="15.5" font-weight="600" fill="#FAFAFA">Edge C99 (ESP32-S3)</text>
+      <text x="939" y="351" font-size="12.5" fill="#A1A1AA">40,6 КБ int8 · 75 КБ SRAM</text>
+    </g>
+
+    <!-- стрелки нижнего ряда -->
+    <g stroke="#52525B" stroke-width="1.5" fill="none">
+      <line x1="300" y1="330" x2="326" y2="330" marker-end="url(#pl-arrow)"/>
+      <line x1="586" y1="330" x2="606" y2="330" marker-end="url(#pl-arrow)"/>
+    </g>
+
+    <!-- ветвление модели: над карточкой «Веб-дашборд» и вниз в зазор между карточками -->
+    <path d="M 580 330 L 596 330 L 596 254 L 886 254 L 886 330 L 898 330" fill="none" stroke="#10B981" stroke-width="1.5" marker-end="url(#pl-arrow-em)"/>
+
+    <!-- footer -->
+    <text x="1152" y="404" font-size="10.5" fill="#3F3F46" text-anchor="end" letter-spacing="0.6">firmware/csi_edge/test_host.c · src/demo_web.py</text>
+  </g>
+</svg>

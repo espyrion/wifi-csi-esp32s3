@@ -4,6 +4,7 @@
 
 **Приватное распознавание активности человека по каналу Wi‑Fi — без видеокамер, без носимых датчиков, на двух платах за пару тысяч рублей.**
 
+[![CI](https://github.com/espyrion/wifi-csi-esp32s3/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/espyrion/wifi-csi-esp32s3/actions/workflows/ci.yml)
 [![ESP32-S3](https://img.shields.io/badge/ESP32--S3-2%20%C3%97%20DevKitC--1-0F172A?style=for-the-badge&logo=espressif&logoColor=10B981)](https://www.espressif.com/en/products/socs/esp32-s3)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.3%20%2F%205.5-10B981?style=for-the-badge)](https://github.com/espressif/esp-idf)
 [![PyTorch](https://img.shields.io/badge/PyTorch-1D--CNN%20CsiNet-0F172A?style=for-the-badge&logo=pytorch&logoColor=10B981)](https://pytorch.org/)
@@ -40,6 +41,11 @@ Wi‑Fi — это уже развёрнутая сенсорная сеть: к
 
 ## Архитектура
 
+[![Конвейер обработки Wi-Fi CSI: от ESP-NOW до двух потребителей модели](docs/assets/pipeline_github.svg)](docs/assets/pipeline_github.svg)
+
+<details>
+<summary>То же самое в Mermaid (текстовая версия схемы)</summary>
+
 ```mermaid
 flowchart LR
     TX["ESP32-S3 TX<br/>csi_send<br/>канал 6, HT20"]
@@ -55,6 +61,8 @@ flowchart LR
     CNN --> WEB
     CNN --> EDGE
 ```
+
+</details>
 
 Передатчик и приёмник — ESP32‑S3‑DevKitC‑1 на канале 6 (HT20). Приёмник отдаёт каждый пакет строкой `CSI_DATA,...` в UART0 на 921600; дальше один и тот же путь обработки, что при обучении: центрированное скользящее среднее 0,3 с, окно 1,0 с с шагом 0,5 с, z‑score по статистикам train. Ветвление в конце — это два потребителя одной модели: десктопный дашборд и прошивка, где forward pass целиком на C.
 
@@ -234,7 +242,9 @@ python src/export_c_model.py --int8     # weights_int8.h (int8 + per-tensor scal
 - **Один субъект, одна комната, одна расстановка.** Записи сняты на одном человеке; кросс‑субъектная проверка на открытом датасете давала LOPO‑точность 45,4 % — без калибровки под пользователя модель переносится плохо. Это ограничение данных, а не архитектуры.
 - **`esp_csi_gain_ctrl` в `csi_edge` пока не перенесён.** Прошивка фиксирует усиление так же, как при записи, но ручной AGC (`gain_ctrl`) остался только в `csi_recv`; без него амплитуды «плывут» при смене дальности, и окно уходит из распределения, на котором учились.
 
-Roadmap:
+[![Дорожная карта проекта: стенд → автономный хаб → масштаб на два луча](docs/assets/roadmap_github.svg)](docs/assets/roadmap_github.svg)
+
+Чек-лист этапов:
 
 - [x] Собственная запись 4 классов, строгий временной сплит, честные метрики без перемешивания окон (Accuracy 75,7 %, Macro‑F1 0,765).
 - [x] Автономный инференс на C99: `max|Δp| ≤ 2,45·10⁻⁴`, 5/5 классов, 40,6 КБ int8, 75 КБ SRAM, 0 warnings.

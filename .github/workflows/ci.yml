@@ -1,19 +1,70 @@
-name: ci
+name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  syntax:
-    name: py_compile
+  python-syntax:
+    name: Python syntax
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Syntax check of pipeline scripts
+      - name: py_compile
         run: python -m py_compile src/*.py scripts/*.py
+
+  c99-edge-verify:
+    name: C99 edge inference (fp32 + int8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: firmware/csi_edge
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run float32 reference
+        run: |
+          set -euo pipefail
+          gcc -O3 -std=c99 -Wall -Wextra -o /tmp/test_csi_fp32 test_host.c csi_cnn.c -lm
+          /tmp/test_csi_fp32
+
+      - name: Build and run int8 quantised model
+        run: |
+          set -euo pipefail
+          gcc -O3 -std=c99 -Wall -Wextra -DCSI_USE_INT8=1 -o /tmp/test_csi_int8 test_host.c csi_cnn.c -lm
+          /tmp/test_csi_int8
+
+  python-smoke:
+    name: Dashboard smoke test (synthetic, no board)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.26" "pandas>=2.1"
+
+      - name: Generate synthetic capture
+        run: |
+          set -euo pipefail
+          python src/make_synthetic.py --out /tmp/cismoke --records 1 --seconds 20 --fs 95 --seed 7
+
+      - name: Run dashboard smoke test
+        run: |
+          set -euo pipefail
+          csv=$(ls /tmp/cismoke/*_wave.csv | head -n 1)
+          echo "replay: $csv"
+          python src/demo_web.py --smoke-test --replay "$csv" --fs 95
