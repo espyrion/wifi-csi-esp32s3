@@ -1,0 +1,331 @@
+{
+  "model": "1D-CNN (CsiNet)",
+  "trained_at": "2026-12-11T22:54:03+03:00",
+  "dataset": {
+    "sources": [
+      "/run/media/stingcorpse/Ventoy/махание руками.csv",
+      "/run/media/stingcorpse/Ventoy/покой.csv",
+      "/run/media/stingcorpse/Ventoy/сажусь и встаю.csv",
+      "/run/media/stingcorpse/Ventoy/ходьба.csv"
+    ],
+    "records": [
+      {
+        "file": "/run/media/stingcorpse/Ventoy/махание руками.csv",
+        "label": "wave",
+        "fs": 99.9,
+        "n_sub": 128,
+        "packets": 8067,
+        "duration_s": 80.68,
+        "windows": {
+          "train": 111,
+          "val": 23,
+          "test": 23
+        }
+      },
+      {
+        "file": "/run/media/stingcorpse/Ventoy/покой.csv",
+        "label": "rest",
+        "fs": 100.13,
+        "n_sub": 128,
+        "packets": 6354,
+        "duration_s": 63.58,
+        "windows": {
+          "train": 87,
+          "val": 18,
+          "test": 18
+        }
+      },
+      {
+        "file": "/run/media/stingcorpse/Ventoy/сажусь и встаю.csv",
+        "label": "sit_stand",
+        "fs": 100.19,
+        "n_sub": 128,
+        "packets": 5431,
+        "duration_s": 54.35,
+        "windows": {
+          "train": 75,
+          "val": 15,
+          "test": 15
+        }
+      },
+      {
+        "file": "/run/media/stingcorpse/Ventoy/ходьба.csv",
+        "label": "walk",
+        "fs": 100.74,
+        "n_sub": 128,
+        "packets": 6452,
+        "duration_s": 64.54,
+        "windows": {
+          "train": 89,
+          "val": 18,
+          "test": 18
+        }
+      }
+    ]
+  },
+  "preprocessing": {
+    "win_s": 1.0,
+    "overlap": 0.5,
+    "smooth_s": 0.3,
+    "window_samples": 100,
+    "subcarriers": 128,
+    "normalization": "z-score по train"
+  },
+  "split": {
+    "scheme": "временные блоки внутри каждой записи (без перемешивания)",
+    "fractions": {
+      "train": 0.7,
+      "val": 0.15,
+      "test": 0.15
+    },
+    "windows": {
+      "train": 362,
+      "val": 74,
+      "test": 74
+    }
+  },
+  "classes": [
+    "rest",
+    "sit_stand",
+    "walk",
+    "wave"
+  ],
+  "input_shape": [
+    128,
+    100
+  ],
+  "n_parameters": 41124,
+  "best_epoch": 17,
+  "epochs_run": 32,
+  "val": {
+    "accuracy": 0.8243243243243243,
+    "macro_f1": 0.8239666136724961
+  },
+  "test": {
+    "accuracy": 0.7567567567567568,
+    "macro_f1": 0.7648601398601398,
+    "confusion_matrix": [
+      [
+        18,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        10,
+        5,
+        0
+      ],
+      [
+        1,
+        0,
+        14,
+        3
+      ],
+      [
+        2,
+        0,
+        7,
+        14
+      ]
+    ],
+    "labels_order": [
+      "rest",
+      "sit_stand",
+      "walk",
+      "wave"
+    ],
+    "per_class": {
+      "rest": {
+        "precision": 0.8571428571428571,
+        "recall": 1.0,
+        "f1": 0.9230769230769231,
+        "support": 18
+      },
+      "sit_stand": {
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "support": 15
+      },
+      "walk": {
+        "precision": 0.5384615384615384,
+        "recall": 0.7777777777777778,
+        "f1": 0.6363636363636364,
+        "support": 18
+      },
+      "wave": {
+        "precision": 0.8235294117647058,
+        "recall": 0.6086956521739131,
+        "f1": 0.7,
+        "support": 23
+      }
+    }
+  },
+  "curve": [
+    {
+      "epoch": 1,
+      "loss": 1.1202818787558961,
+      "val_accuracy": 0.6891891891891891
+    },
+    {
+      "epoch": 2,
+      "loss": 0.6392115357831039,
+      "val_accuracy": 0.6891891891891891
+    },
+    {
+      "epoch": 3,
+      "loss": 0.4528876790025616,
+      "val_accuracy": 0.6891891891891891
+    },
+    {
+      "epoch": 4,
+      "loss": 0.361257484933948,
+      "val_accuracy": 0.7567567567567568
+    },
+    {
+      "epoch": 5,
+      "loss": 0.32791698736380476,
+      "val_accuracy": 0.7567567567567568
+    },
+    {
+      "epoch": 6,
+      "loss": 0.2698357194168133,
+      "val_accuracy": 0.7567567567567568
+    },
+    {
+      "epoch": 7,
+      "loss": 0.2302544625753856,
+      "val_accuracy": 0.7432432432432432
+    },
+    {
+      "epoch": 8,
+      "loss": 0.2506904828449639,
+      "val_accuracy": 0.7837837837837838
+    },
+    {
+      "epoch": 9,
+      "loss": 0.23407061307469784,
+      "val_accuracy": 0.7972972972972973
+    },
+    {
+      "epoch": 10,
+      "loss": 0.24045854185332252,
+      "val_accuracy": 0.7432432432432432
+    },
+    {
+      "epoch": 11,
+      "loss": 0.1977841947124808,
+      "val_accuracy": 0.7567567567567568
+    },
+    {
+      "epoch": 12,
+      "loss": 0.21823070646978873,
+      "val_accuracy": 0.6756756756756757
+    },
+    {
+      "epoch": 13,
+      "loss": 0.29419978152322507,
+      "val_accuracy": 0.7567567567567568
+    },
+    {
+      "epoch": 14,
+      "loss": 0.24169871301611484,
+      "val_accuracy": 0.7972972972972973
+    },
+    {
+      "epoch": 15,
+      "loss": 0.2109112591374645,
+      "val_accuracy": 0.7567567567567568
+    },
+    {
+      "epoch": 16,
+      "loss": 0.17723488317833422,
+      "val_accuracy": 0.7027027027027027
+    },
+    {
+      "epoch": 17,
+      "loss": 0.1735874077006763,
+      "val_accuracy": 0.8243243243243243
+    },
+    {
+      "epoch": 18,
+      "loss": 0.16720683551624993,
+      "val_accuracy": 0.7837837837837838
+    },
+    {
+      "epoch": 19,
+      "loss": 0.16259185632289444,
+      "val_accuracy": 0.7027027027027027
+    },
+    {
+      "epoch": 20,
+      "loss": 0.2239107917273901,
+      "val_accuracy": 0.8243243243243243
+    },
+    {
+      "epoch": 21,
+      "loss": 0.1844109891610251,
+      "val_accuracy": 0.7837837837837838
+    },
+    {
+      "epoch": 22,
+      "loss": 0.15738617838746277,
+      "val_accuracy": 0.7702702702702703
+    },
+    {
+      "epoch": 23,
+      "loss": 0.15945407451845664,
+      "val_accuracy": 0.7432432432432432
+    },
+    {
+      "epoch": 24,
+      "loss": 0.1428905840325092,
+      "val_accuracy": 0.7297297297297297
+    },
+    {
+      "epoch": 25,
+      "loss": 0.1340939126991106,
+      "val_accuracy": 0.7297297297297297
+    },
+    {
+      "epoch": 26,
+      "loss": 0.13207657163890685,
+      "val_accuracy": 0.7297297297297297
+    },
+    {
+      "epoch": 27,
+      "loss": 0.14174598222855705,
+      "val_accuracy": 0.7162162162162162
+    },
+    {
+      "epoch": 28,
+      "loss": 0.14264366763402087,
+      "val_accuracy": 0.7027027027027027
+    },
+    {
+      "epoch": 29,
+      "loss": 0.1877642355406482,
+      "val_accuracy": 0.8243243243243243
+    },
+    {
+      "epoch": 30,
+      "loss": 0.1461205225623115,
+      "val_accuracy": 0.7567567567567568
+    },
+    {
+      "epoch": 31,
+      "loss": 0.12896668663999653,
+      "val_accuracy": 0.7297297297297297
+    },
+    {
+      "epoch": 32,
+      "loss": 0.12675238281323764,
+      "val_accuracy": 0.7702702702702703
+    }
+  ],
+  "artifacts": {
+    "model": "results/cnn_model.pt"
+  }
+}
