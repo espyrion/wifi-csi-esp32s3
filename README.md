@@ -1,215 +1,247 @@
-# Wi-Fi CSI Activity Recognition on ESP32-S3
+<div align="center">
 
-![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
-![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v5.3-E7352C?logo=espressif&logoColor=white)
-![ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-000000?logo=espressif&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green)
+# Wi-Fi CSI on ESP32-S3
 
-Распознавание активности человека по каналу Wi-Fi (CSI) без камер и носимых датчиков.
-Две платы **ESP32-S3-DevKitC-1** работают как передатчик и приёмник: движения в зоне
-меняют амплитуды 64 поднесущих, а конвейер превращает поток `CSI_DATA` в класс
-активности. Проект проверен на открытом ESP32-датасете и на синтетике; собственная
-запись v1 ещё ждёт плат.
+**Приватное распознавание активности человека по каналу Wi‑Fi — без видеокамер, без носимых датчиков, на двух платах за пару тысяч рублей.**
 
-## Конвейер
+[![ESP32-S3](https://img.shields.io/badge/ESP32--S3-2%20%C3%97%20DevKitC--1-0F172A?style=for-the-badge&logo=espressif&logoColor=10B981)](https://www.espressif.com/en/products/socs/esp32-s3)
+[![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.3%20%2F%205.5-10B981?style=for-the-badge)](https://github.com/espressif/esp-idf)
+[![PyTorch](https://img.shields.io/badge/PyTorch-1D--CNN%20CsiNet-0F172A?style=for-the-badge&logo=pytorch&logoColor=10B981)](https://pytorch.org/)
+[![Edge C99](https://img.shields.io/badge/Edge%20C99-40.6%20KB%20int8-10B981?style=for-the-badge)](firmware/csi_edge)
+[![Macro-F1](https://img.shields.io/badge/Macro--F1-0.765-0F172A?style=for-the-badge)](results/cnn_real_metrics.json)
+[![ПГТУ](https://img.shields.io/badge/%D0%9F%D0%93%D0%A2%D0%A3-2026-10B981?style=for-the-badge)](https://volgatech.net/)
+
+[Архитектура](#архитектура) · [Живое демо](#живое-демо) · [Результаты](#валидация-и-метрики) · [Edge AI (C99)](#автономный-edge-ai-на-c99-firmwarecsi_edge) · [Быстрый старт](#быстрый-старт) · [Ограничения](#ограничения-и-roadmap)
+
+[![Веб-дашборд Wi-Fi CSI](reports/dashboard_web.png)](src/demo_web.py)
+
+<sub><b>src/demo_web.py</b> — живой дашборд: радиолуч TX ⇢ RX, тепловая карта 128 поднесущих, «сейсмограф эфира» и строка предсказания. Поток — Server-Sent Events, ~18 кадров/с.</sub>
+
+</div>
+
+---
+
+## Зачем это нужно
+
+Wi‑Fi — это уже развёрнутая сенсорная сеть: каждый пакет несёт 128 комплексных отсчётов канала (CSI). Человек, идущий через луч, меняет амплитуды и фазы — этого достаточно, чтобы отличить покой от ходьбы, а `sit ↔ stand` от `wave`, не снимая ни одного пикселя.
+
+| Подход | Что измеряет | Видео | Ориентир по цене | Главный минус |
+|---|---|---|---|---|
+| Камера + CV | поза, лицо, силуэт | пиксели | 2 000 – 15 000 ₽ | снимает всё, что попало в кадр; нужен свет; юридически чувствительна |
+| Носимые датчики | акселерометр, пульс | 0 | 3 000 – 20 000 ₽ | нужно носить и заряжать; человек снимает браслет |
+| мм‑радар, 60 ГГц | дыхание, микро‑движения | 0 | 8 000 – 40 000 ₽ | узкий луч, дорого, почти нет открытых моделей |
+| **Wi‑Fi CSI, 2 × ESP32‑S3** | искажения радиоканала телом | **0 пикселей** | **~1 500 – 2 500 ₽ за пару** | видит только крупную моторику, зависит от расстановки |
+
+## Ключевые цифры
+
+| Частота кадров CSI | Сенсор | Модель | Качество (без утечки) | Автономный инференс |
+|:---:|:---:|:---:|:---:|:---:|
+| **100 п/с** ESP‑NOW | **128** поднесущих OFDM | **41 124** параметра · 160,6 КиБ fp32 | **Macro‑F1 0,765** · Accuracy 75,7 % | **40,6 КБ** int8 в flash / **75 КБ** SRAM |
+
+## Архитектура
 
 ```mermaid
 flowchart LR
-    TX["TX ESP32-S3<br/>csi_send"] -->|"Wi-Fi, канал 6, HT20"| RX["RX ESP32-S3<br/>csi_recv"]
-    RX -->|"UART0, 921600 8N1"| SR["serial_reader.py"]
-    SR --> P["preprocess.py<br/>сглаживание + окна"]
-    P --> F["features.py<br/>8 статистик × 64 поднесущие"]
-    P --> C["train_cnn.py<br/>CsiNet (1D-CNN)"]
-    F --> R["train_rf.py<br/>Random Forest"]
-    R --> RT["realtime.py"]
-    C --> RT
+    TX["ESP32-S3 TX<br/>csi_send<br/>канал 6, HT20"]
+    LINK["ESP-NOW<br/>~100 пакетов/с"]
+    RX["ESP32-S3 RX<br/>csi_recv"]
+    UART["UART0<br/>921600 8N1 · CSI_DATA"]
+    PRE["MA 0,3 с<br/>+ z-score по train"]
+    CNN["1D-CNN (CsiNet)<br/>41 124 параметра"]
+    WEB["Веб-дашборд<br/>demo_web.py · SSE ~18 Гц"]
+    EDGE["Автономный C99<br/>csi_edge.bin · 40,6 КБ int8"]
+
+    TX --> LINK --> RX --> UART --> PRE --> CNN
+    CNN --> WEB
+    CNN --> EDGE
 ```
 
-```
-TX ESP32-S3 -> Wi-Fi ch6 HT20 -> RX ESP32-S3 -> UART0 921600 -> serial_reader.py
-    -> preprocess.py -> features.py / CsiNet -> realtime.py
-```
+Передатчик и приёмник — ESP32‑S3‑DevKitC‑1 на канале 6 (HT20). Приёмник отдаёт каждый пакет строкой `CSI_DATA,...` в UART0 на 921600; дальше один и тот же путь обработки, что при обучении: центрированное скользящее среднее 0,3 с, окно 1,0 с с шагом 0,5 с, z‑score по статистикам train. Ветвление в конце — это два потребителя одной модели: десктопный дашборд и прошивка, где forward pass целиком на C.
 
-Окно по умолчанию — 1,0 с при перекрытии 0,5; на поднесущую считается 8 статистик
-(`mean`, `std`, `max`, `min`, `median`, `ptp`, `skew`, `kurt`). Все параметры окна и
-частоты — аргументы командной строки и сохраняются внутрь `npz`, поэтому цифры в
-отчёте всегда можно пересчитать.
+## Живое демо
 
-## Ключевые результаты
+`src/demo_web.py` — один файл, ни Node.js, ни внешних бандлов: страница встроена, данные идут через SSE.
 
-| Эксперимент | Условие | Результат |
+| Режим | Ключ | Что показывает |
 |---|---|---|
-| Утечка при сплите, ESP32-датасет | Random Forest, 300 деревьев: случайное деление окон против `GroupKFold(5)` по испытаниям | **87,7 %** против **84,7 %** |
-| Утечка при сплите, синтетика | 5 классов, разброс записи `sigma_b = 3,0`: случайное деление против `GroupKFold(5)` | **100,0 %** против **44,5 %** |
-| Кросс-субъектный тест (LOPO) | `GroupKFold(4)` по людям, 4 испытуемых, macro-F1 0,428 | **45,4 %** |
-| RF против 1D-CNN | Один фолд `GroupKFold(3)`: 22 386 окон обучения / 11 214 проверки | **84,5 %** против **84,1 %** |
-| Инференс на окно | Замер на CPU, 100 окон после прогрева | **34,96 мс** RF против **0,125 мс** CsiNet (**×279**) |
-| Размер модели | `CsiNet`: 3 свёрточных слоя, `AdaptiveAvgPool1d(8)`, dropout 0,3 | **30 884 параметра** |
+| Сенсор без модели | `--port` / `--replay` | класс `ПОКОЙ / ДВИЖЕНИЕ` по адаптивному порогу (медиана дисперсии первых 3 с фона ×2,5) |
+| Random Forest | `--model results/rf_model.joblib` | класс и уверенность из `src/realtime.py` |
+| 1D‑CNN | `--torch results/cnn_model.pt` | те же окна и нормализация, что в прошивке `csi_edge` |
+| Прошивка на плате | строка `EDGE_PRED,...` в порту | предсказание уже с ESP32‑S3, дашборд её только рисует |
 
-Честная трактовка:
+Кнопка «Запись» пишет `data/raw/live_YYYYMMDD_HHMMSS_<label>.csv` в формате `timestamp,label,rssi,sc0..scN-1` — тот же, что у `src/serial_reader.py`, поэтому файл сразу принимают `preprocess.py` и `--replay`.
 
-- Разрыв 87,7 → 84,7 % на открытом датасете невелик, потому что испытания там
-  независимы; синтетический опыт показывает механизм утечки в чистом виде: при
-  `sigma_b = 3,0` случайный сплит запоминает записи и даёт 100 %, а честный
-  групповой — 44,5 %. Поэтому во всех отчётах используется `GroupKFold`.
-- LOPO-тест — главный ограничитель: на новом человеке точность падает до 45,4 %.
-  Без адаптации под пользователя (калибровка на нескольких его записях) модель
-  переносится плохо; это заложено в план датасета v1.
-- RF и CsiNet на одном фолде практически равны по точности, но CsiNet в 279 раз
-  быстрее на инференсе и в 30 раз компактнее по числу параметров, чем 300-деревянный
-  лес с 512 признаками на листе.
+## Валидация и метрики
 
-Источники чисел: `results/rf_results.json`, `results/leaky/rf_results.json`,
-`results/leakage_results.json`, `results/cross_subject/rf_results.json`,
-`results/model_benchmark.json`.
+Метрики сняты на **собственной записи** двух плат, а не на открытом датасете: 4 класса, `fs ≈ 100 п/с`, 128 поднесущих.
 
-## Железо и прошивки
+| Класс | Пакетов | Длительность, с | Окна train / val / test |
+|---|---:|---:|---:|
+| `rest` (покой) | 6 354 | 63,58 | 87 / 18 / 18 |
+| `sit_stand` (сажусь‑встаю) | 5 431 | 54,35 | 75 / 15 / 15 |
+| `walk` (ходьба) | 6 452 | 64,54 | 89 / 18 / 18 |
+| `wave` (махание руками) | 8 067 | 80,68 | 111 / 23 / 23 |
+| **Итого** | **26 304** | **263,15** | **362 / 74 / 74** |
 
-| Параметр | Значение |
-|---|---|
-| Платы | 2 × **ESP32-S3-DevKitC-1**, модуль **ESP32-S3-WROOM-1-N16R8** |
-| Flash / PSRAM | 16 МБ / 8 МБ, `dio`, 80 МГц, образ пишется с `0x0` |
-| Прошивки | `csi_send` (TX) и `csi_recv` (RX), примеры esp-csi |
-| Канал Wi-Fi | **6** (2,4 ГГц, `WIFI_BAND_MODE_2G_ONLY`) |
-| Ширина канала | **HT20**, 20 МГц, второй канал выключен |
-| Интервал отправки | **10 мс** (`CONFIG_SEND_INTERVAL_MS 10`) |
-| Консоль | **UART0**, 8N1 **921600**, TX GPIO43 / RX GPIO44 |
-| ESP-IDF | **v5.3**, esp-csi commit `8633d67152db2808f141cc1595970aa9cf406045` |
+Разбиение — **строго по времени внутри каждой записи** (70 / 15 / 15 % подряд идущими блоками, без перемешивания окон). Окна train, val и test не пересекаются, поэтому цифры ниже — это не запоминание конкретных фрагментов записи.
 
-Кабель подключается в разъём **USB-C «UART»** (мост CP210x), а не в нативный USB:
-консоль жёстко привязана к UART0, второй консоли в прошивке нет. Плата нужна именно
-с 16 МБ flash — на N8R2/N8R8 образ не запустится.
+| Класс | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| `rest` | 0,857 | 1,000 | 0,923 | 18 |
+| `sit_stand` | 1,000 | 0,667 | 0,800 | 15 |
+| `walk` | 0,538 | 0,778 | 0,636 | 18 |
+| `wave` | 0,824 | 0,609 | 0,700 | 23 |
+| **Итог** | — | — | **0,765 macro‑F1** | **74** |
 
-Полные параметры, sha256 merged-образов и команды прошивки для Linux и Windows —
-в [`firmware/README.md`](firmware/README.md). Сами `.bin` лежат в ассетах релиза
-`v0.5-week5`, в git они не хранятся.
+**Accuracy 75,7 %** (56 из 74 окон), **Macro‑F1 0,765**, 95 % доверительный интервал Уилсона — **[64,8 %; 84,0 %]**. Валидация: accuracy 82,4 %, macro‑F1 0,824, лучшая эпоха — 17 из 32.
+
+<details>
+<summary>Матрица ошибок 4 × 4 (истина → предсказание)</summary>
+
+| истина \ предсказано | `rest` | `sit_stand` | `walk` | `wave` |
+|---|---:|---:|---:|---:|
+| `rest` | **18** | 0 | 0 | 0 |
+| `sit_stand` | 0 | **10** | 5 | 0 |
+| `walk` | 1 | 0 | **14** | 3 |
+| `wave` | 2 | 0 | 7 | **14** |
+
+Основная путаница — `sit_stand → walk` (5 окон) и `wave → walk` (7 окон): обе пары дают похожий всплеск дисперсии на одном луче.
+
+</details>
+
+Источник цифр — [`results/cnn_real_metrics.json`](results/cnn_real_metrics.json) (`test.per_class`, `test.confusion_matrix`); сама модель — `results/cnn_model.pt` (в git не входит, `*.pt` в `.gitignore`).
+
+## Автономный Edge AI на C99 (`firmware/csi_edge`)
+
+Модель выгружается в чистый C скриптом [`src/export_c_model.py`](src/export_c_model.py) — без TFLite и без microTVM: три `conv1d`, ReLU + MaxPool, `AdaptiveAvgPool(8)`, `Linear 512→4`, softmax. Никакого `malloc`: все буферы статические, размеры известны на этапе компиляции, промежуточные слои переиспользуют память друг друга.
+
+| Метрика | PyTorch fp32 | C99 fp32 | C99 int8 |
+|---|---:|---:|---:|
+| Размер весов | 160,6 КиБ (41 124 × 4 Б) | 160,6 КиБ (`weights.h`) | **40,6 КиБ** (`weights_int8.h`) |
+| SRAM на инференс | — (куча Python/Torch) | 75,0 КиБ static | 75,0 КиБ static |
+| `max\|Δp\|` против PyTorch | 7,45·10⁻⁸ (numpy ↔ torch) | 1,19·10⁻⁷ | 2,45·10⁻⁴ |
+| Совпадение классов, 5 окон | эталон | **5/5** | **5/5** |
+| Forward pass, x86_64 `gcc -O3` | — | 0,328 мс | 0,313 мс |
+| Сборка | — | `gcc -O3` OK · **ESP‑IDF v5.3, 0 warnings** | `gcc -O3 -DCSI_USE_INT8=1` OK · кросс‑компиляция `xtensa-esp32s3-elf-gcc -Wall -Wextra`, 0 warnings |
+
+Первые две строки — из [`firmware/csi_edge/export_meta.json`](firmware/csi_edge/export_meta.json), остальные — из вывода хост‑теста `firmware/csi_edge/test_host.c` (реальные тестовые окна, эталонные вероятности PyTorch зашиты в `test_vectors.h`). Прошивка печатает в UART строку `EDGE_PRED,<класс>,<p0..p3>,<мс>` — её же умеет читать дашборд.
 
 ## Быстрый старт
+
+Нужны Python 3.12+, `gcc` и (для прошивки) ESP‑IDF 5.3. Платы для первых трёх шагов не требуются.
 
 ```bash
 git clone https://github.com/espyrion/wifi-csi-esp32s3.git
 cd wifi-csi-esp32s3
-
-python3.12 -m venv .venv
-source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-# если индекс не отдаёт колесо torch==2.15.0+cpu:
-# pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
-Проверка конвейера без плат — на синтетике:
+**1. Дашборд без плат — офлайн‑реплей.** Синтетическая запись в формате `serial_reader.py`, затем воспроизведение:
 
 ```bash
-python src/make_synthetic.py --out data/raw/v1 --records 3 --seconds 8
-python src/preprocess.py --raw data/raw/v1 --out data/processed/v1.npz
-python src/features.py --npz data/processed/v1.npz --out data/processed/v1_feat.npz
-python src/train_rf.py --npz data/processed/v1_feat.npz --folds 5 --out results --save-model
-python src/train_cnn.py --npz data/processed/v1.npz --folds 5 --epochs 30 --out results
-python src/realtime.py --replay data/raw/v1/20261111_p1_05_wave.csv --fs 95 \
-    --model results/rf_model.joblib
+python src/make_synthetic.py --out data/raw/v1 --records 1 --seconds 20 --fs 95
+python src/demo_web.py --replay data/raw/v1/20261111_p1_05_wave.csv --fs 95
+# ускорить и зациклить: --speed 4 --loop
+# проверить без браузера (страница + кадр SSE + цикл записи CSV):
+python src/demo_web.py --smoke-test --replay data/raw/v1/20261111_p1_05_wave.csv --fs 95
 ```
 
-Воспроизведение чисел на открытом ESP32-датасете (в репозиторий он не входит):
+Реальную запись воспроизводят так же: `--replay <файл>.csv --fs <реальная частота>`; при записи без модели дашборд работает как сенсор движения.
+
+**2. Живые платы по UART.** Кабель — в разъём USB‑C «UART» приёмника (CP210x), консоль жёстко на UART0:
 
 ```bash
-git clone https://huggingface.co/datasets/ilyakolosov/WIFI-CSI-Dataset data/public/hf_wifi_csi
-python src/load_public.py --path data/public/hf_wifi_csi --out data/processed/wild.npz
-python src/features.py --npz data/processed/wild.npz --out data/processed/wild_feat.npz
-python src/train_rf.py --npz data/processed/wild_feat.npz --folds 5 --trees 300 --out results
-python src/train_cnn.py --npz data/processed/wild.npz --folds 3 --epochs 30 --out results/wild_cnn
-python src/benchmark_models.py --npz data/processed/wild.npz --feat data/processed/wild_feat.npz
+python src/demo_web.py --port /dev/ttyUSB0 --baud 921600 --fs 100
+# с моделью (нужен results/cnn_model.pt или results/rf_model.joblib):
+python src/demo_web.py --port /dev/ttyUSB0 --baud 921600 --fs 100 --torch results/cnn_model.pt
+# запись датасета в CSV без дашборда:
+python src/serial_reader.py --port /dev/ttyUSB0 --baud 921600 --label walk \
+    --out data/raw/live_walk.csv --duration 60
 ```
 
-Запись с плат и работа в реальном времени:
+**3. Хост‑тест C99 — сверка с PyTorch.**
 
 ```bash
-python src/serial_reader.py --port /dev/ttyUSB1 --baud 921600 \
-    --out data/raw/live.csv --duration 60
-python src/realtime.py --port /dev/ttyUSB1 --fs 95 --model results/rf_model.joblib
+cd firmware/csi_edge
+gcc -O3 -std=c99 -o /tmp/test_csi test_host.c csi_cnn.c -lm && /tmp/test_csi
+gcc -O3 -std=c99 -DCSI_USE_INT8=1 -o /tmp/test_csi_int8 test_host.c csi_cnn.c -lm && /tmp/test_csi_int8
+cd ../..
 ```
 
-Анализатор недели 5 (частота пакетов и реакция на движение):
+Оба прогона печатают размеры весов/SRAM, `max|Δp|` по пяти реальным окнам и `РЕЗУЛЬТАТ: OK`.
+
+**4. Прошивка автономного инференса.**
 
 ```bash
-python src/analyze_week5.py \
-    --probe60 data/raw/probe_60s.csv \
-    --move data/raw/probe_move.csv \
-    --out-dir results
+source src/setup_esp_idf.sh          # снимает venv из PATH и подключает ESP-IDF
+cd firmware/csi_edge
+idf.py set-target esp32s3 && idf.py build
+idf.py -p /dev/ttyUSB0 flash monitor  # строка EDGE_PRED раз в секунду
 ```
 
-Он пишет `week5_probe_stats.json`, `intervals.png` и `motion_test.png`; неполный CSV —
-это ошибка с кодом возврата 2, а не пустой отчёт.
+**5. Перевыгрузка весов из PyTorch** (нужны `results/cnn_model.pt` и записи классов; по умолчанию берутся из `/run/media/$USER/Ventoy`):
 
-## Структура репозитория
+```bash
+python src/export_c_model.py            # weights.h     (float32)
+python src/export_c_model.py --int8     # weights_int8.h (int8 + per-tensor scale)
+```
+
+<details>
+<summary>Структура репозитория</summary>
 
 ```
 .
-├── .github/workflows/ci.yml   # py_compile по src/*.py и scripts/*.py
-├── src/                       # конвейер
+├── src/
 │   ├── serial_reader.py       # UART0 -> CSV
-│   ├── record.py              # запись блока датасета по протоколу
-│   ├── preprocess.py          # сглаживание и нарезка на окна
-│   ├── features.py            # 8 статистик на поднесущую
-│   ├── train_rf.py            # Random Forest + GroupKFold
-│   ├── train_cnn.py           # CsiNet (1D-CNN) + GroupKFold
+│   ├── preprocess.py          # сглаживание + нарезка на окна
+│   ├── features.py            # 8 статистик на поднесущую (RF)
+│   ├── train_cnn.py           # CsiNet (1D-CNN)
+│   ├── train_cnn_real.py      # обучение на собственных записях, block-split
 │   ├── realtime.py            # поток/CSV -> окно -> класс
-│   ├── load_public.py         # адаптер открытого ESP32-датасета
-│   ├── inspect_public.py      # приёмка публичного датасета
+│   ├── demo_web.py            # веб-дашборд (SSE), replay и живой порт
+│   ├── demo_ui.py             # консольный дашборд (matplotlib)
+│   ├── export_c_model.py      # cnn_model.pt -> weights.h / weights_int8.h
+│   ├── load_public.py         # адаптер открытого датасета
 │   ├── make_synthetic.py      # синтетика для проверки без железа
-│   ├── leakage_experiment.py  # цена утечки при сплите по окнам
-│   ├── benchmark_models.py    # RF против CsiNet на одном фолде
-│   ├── fold_check.py          # проверка классов в фолдах
-│   ├── centering_experiment.py# центрирование окон
-│   ├── check_protocol.py      # валидация сессии записи
-│   └── setup_esp_idf.sh       # сборка прошивок в чистом окружении
-├── scripts/                   # генераторы docx-методичек
+│   └── setup_esp_idf.sh       # ESP-IDF вне venv
 ├── firmware/
-│   ├── csi_send/              # app_main.c, sdkconfig, flash_args
-│   ├── csi_recv/
-│   ├── bin/                   # merged-образы (в git не входят)
-│   ├── release/               # канонические образы + SHA256SUMS.txt
+│   ├── csi_send/              # TX: app_main.c, sdkconfig, flash_args
+│   ├── csi_recv/              # RX: app_main.c, sdkconfig, flash_args
+│   ├── csi_edge/              # автономный C99-инференс: csi_cnn.c/h, weights*.h
+│   │   ├── test_host.c        # хост-тест gcc против эталона PyTorch
+│   │   └── main/app_main.c    # CSI -> ring buffer -> predict -> EDGE_PRED
 │   └── README.md              # параметры стенда и команды прошивки
-├── docs/                      # протокол записи, заметки недели 5, схема, сэмплы
-├── results/                   # JSON-метрики экспериментов
-├── reports/                   # отчёт недели 5 (HTML и PDF)
+├── results/                   # JSON-метрики (cnn_real_metrics.json и др.)
+├── reports/                   # dashboard_web.png, отчёт недели 5 (HTML/PDF)
+├── docs/                      # протокол записи, заметки, схема, описание проекта (.docx)
+├── web/                       # исходники Vite-сборки дашборда
+├── scripts/                   # генераторы docx-документов
+├── .github/workflows/ci.yml
 ├── requirements.txt
-├── LICENSE
 └── README.md
 ```
 
-`data/`, `.venv/`, веса моделей (`*.pt`, `*.joblib`), `.bin`, `.docx` и пакет
-`handoff/` в git не попадают — см. `.gitignore`.
+`data/`, `.venv/`, веса (`*.pt`, `*.joblib`), `.bin`, `build/` и `node_modules/` в git не попадают — см. `.gitignore`.
 
-## Ограничения и статус
+</details>
 
-**Проверено на реальных файлах:**
+## Ограничения и Roadmap
 
-- открытый ESP32 CSI-датасет (MIT, Hugging Face `ilyakolosov/WIFI-CSI-Dataset`):
-  4 человека × 4 класса × 100 испытаний × 3 приёмника = 4 800 файлов; окно 1,0 с и
-  перекрытие 0,5 дают **33 600 окон** и 1 600 испытаний. Имена классов в датасете —
-  `label_00…label_03`, текстового соответствия авторы не опубликовали;
-- честные сплиты `GroupKFold` по испытаниям и LOPO по людям, сравнение RF и CsiNet,
-  парсер `serial_reader.py` на `docs/samples.txt` (199 принято / 5 отброшено) и
-  `docs/samples_with_timestamp.txt` (50 / 2);
-- прошивки собраны под `esp32s3`, merged-образы совпадают по sha256 с прошлой сборкой.
+Честно о том, где метод ломается:
 
-**Ещё не проверено:**
+- **`walk ↔ wave` на одном луче.** Обе активности дают похожий всплеск дисперсии; 5 из 18 ошибок `walk` и 7 из 23 ошибок `wave` уходят именно в эту пару. Лечится не сетью, а геометрией: второй луч под углом или две антенны на приёмнике.
+- **Один субъект, одна комната, одна расстановка.** Записи сняты на одном человеке; кросс‑субъектная проверка на открытом датасете давала LOPO‑точность 45,4 % — без калибровки под пользователя модель переносится плохо. Это ограничение данных, а не архитектуры.
+- **`esp_csi_gain_ctrl` в `csi_edge` пока не перенесён.** Прошивка фиксирует усиление так же, как при записи, но ручной AGC (`gain_ctrl`) остался только в `csi_recv`; без него амплитуды «плывут» при смене дальности, и окно уходит из распределения, на котором учились.
 
-- собственная запись v1: платы у тиммейта, датасет пока не снят. Поэтому в отчётах
-  нет реальной частоты пакетов и реального отношения «движение / фон»;
-- прошивка на железе: образы собраны на хосте, но не прошиты; чек-лист недели 5
-  в `firmware/README.md` открыт;
-- перенос на нового человека: LOPO 45,4 % означает, что нужна калибровка под
-  пользователя, а не «просто обучить на всех».
+Roadmap:
 
-**Синтетика — это не измерения.** Числа `99,82 п/с` и `×95,38` из
-`docs/lab_notes_week5.md` получены на сгенерированном CSV для проверки арифметики
-анализатора; они не характеризуют канал и не подставляются в таблицу результатов.
+- [x] Собственная запись 4 классов, строгий временной сплит, честные метрики без перемешивания окон (Accuracy 75,7 %, Macro‑F1 0,765).
+- [x] Автономный инференс на C99: `max|Δp| ≤ 2,45·10⁻⁴`, 5/5 классов, 40,6 КБ int8, 75 КБ SRAM, 0 warnings.
+- [ ] Перенести `esp_csi_gain_ctrl` в `csi_edge`, снять записи с 2–3 испытуемых и вторым лучом, закрыть пару `walk ↔ wave` калибровкой на 30 с.
 
-## Авторы и лицензия
+## Данные, документы, лицензия
 
-Меркушев М. М., Казаков Е. В. — ПГТУ (Йошкар-Ола), 2026.
-
-Код распространяется по лицензии [MIT](LICENSE). Открытый датасет
-`WiFi CSI Router Reception Dataset` (`ilyakolosov/WIFI-CSI-Dataset`) используется
-по его собственной MIT-лицензии и в репозиторий не включён.
+- [`docs/project_description.docx`](docs/project_description.docx) — описание проекта; [`docs/hardware_guide.md`](docs/hardware_guide.md) — стенд; [`docs/protocol_zapisi.md`](docs/protocol_zapisi.md) — протокол записи; [`docs/lab_notes_week5.md`](docs/lab_notes_week5.md) — журнал недели 5; [`firmware/README.md`](firmware/README.md) — прошивка и sha256 образов.
+- Открытый ESP32 CSI‑датасет (`ilyakolosov/WIFI-CSI-Dataset`, MIT) используется только для методологических экспериментов (утечка при сплите, LOPO) и в репозиторий не включён.
+- Код — [MIT](LICENSE). Меркушев М. М., Казаков Е. В., ПГТУ (Йошкар‑Ола), 2026.

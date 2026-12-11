@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-12T00:01:24+03:00",
+  "model": "results/cnn_model.pt",
+  "weights_header": "weights.h",
+  "weights_header_kb": 634.6,
+  "test_vectors_kb": 752.8,
+  "int8": false,
+  "classes": [
+    "rest",
+    "sit_stand",
+    "walk",
+    "wave"
+  ],
+  "shape": [
+    128,
+    100
+  ],
+  "mean": 8.148414611816406,
+  "std": 7.834693431854248,
+  "n_parameters": 41124,
+  "test_windows": [
+    "rest",
+    "sit_stand",
+    "walk",
+    "wave",
+    "walk"
+  ],
+  "numpy_vs_torch_max_abs": 7.450580596923828e-08
+}
