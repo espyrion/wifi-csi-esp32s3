@@ -54,6 +54,13 @@ handoff/
 build/
 sdkconfig.old
 
+# ---------- Фронтенд ----------
+# web/node_modules ставится локально `npm ci`; web/dist собирается `npm run build`
+# и на устройство уходит копией, в git держим только исходники web/.
+node_modules/
+web/dist/
+web/node_modules/
+
 # ---------- Документы ----------
 # .docx генерируются скриптами scripts/build_*.py и в git не хранятся.
 *.docx

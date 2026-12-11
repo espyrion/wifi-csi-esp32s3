@@ -148,7 +148,8 @@ def make_source(args):
     realtime.py дают только амплитуды и остаются запасным путём.
     """
     if args.replay:
-        return _local_packets_from_csv(args.replay, args.speed)
+        return _local_packets_from_csv(args.replay, args.speed,
+                                       loop=getattr(args, "loop", False))
     return _local_packets_from_port(args.port, args.baud)
 
 
@@ -159,29 +160,36 @@ def _split_packet(pkt):
     return pkt, None
 
 
-def _local_packets_from_csv(path, speed=1.0):
+def _local_packets_from_csv(path, speed=1.0, loop=False):
     """Копия realtime.packets_from_csv: DictReader, колонки sc*, темп по timestamp.
 
     Отдаёт (амплитуды, rssi): запись с экрана реплея сохраняет rssi колонку.
+    loop=True — на сцене запись повторяется по кругу без паузы и без
+    «поток завершён»: темп каждого прохода считается заново от его начала.
     """
     def gen():
         with open(path, newline="") as fh:
             rows = list(csv.DictReader(fh))
+        if not rows:
+            return
         ts = [float(r["timestamp"]) for r in rows]
-        t0 = ts[0]
-        start = time.time()
-        for r, t in zip(rows, ts):
-            delay = (t - t0) / speed - (time.time() - start)
-            if delay > 0:
-                time.sleep(delay)
-            amps = np.asarray([float(r[k]) for k in r if k.startswith("sc")],
-                              dtype=np.float32)
-            rssi = r.get("rssi")
-            try:
-                rssi = int(float(rssi)) if rssi not in (None, "") else None
-            except ValueError:
-                rssi = None
-            yield amps, rssi
+        while True:
+            t0 = ts[0]
+            start = time.time()
+            for r, t in zip(rows, ts):
+                delay = (t - t0) / speed - (time.time() - start)
+                if delay > 0:
+                    time.sleep(delay)
+                amps = np.asarray([float(r[k]) for k in r if k.startswith("sc")],
+                                  dtype=np.float32)
+                rssi = r.get("rssi")
+                try:
+                    rssi = int(float(rssi)) if rssi not in (None, "") else None
+                except ValueError:
+                    rssi = None
+                yield amps, rssi
+            if not loop:
+                return
 
     return gen()
 
@@ -466,6 +474,7 @@ class Engine:
         self.classes = []
         self.label = None
         self.conf = 0.0
+        self.probs = {}                                    # вероятности по классам
         self._last_pred = 0
 
         self._cal = []
@@ -475,6 +484,9 @@ class Engine:
         self._ylim = None
         self._vmin = None
         self._vmax = None
+        self._sub_base = None      # фон каждой поднесущей (для тепловой карты)
+        self._sub_scale = None     # её собственный разброс в покое
+        self._recal = threading.Event()                    # запрос «Сброс фона»
 
         self.tone = "wait"
         self.status = "ОЖИДАНИЕ ПОТОКА CSI…"
@@ -533,6 +545,8 @@ class Engine:
             "history": self.history,
             "label": self.label,
             "conf": round(self.conf, 4),
+            "probs": {k: round(float(v), 4) for k, v in self.probs.items()},
+            "classes": list(self.classes),
             "calib": [self.baseline is not None, len(self._cal), need],
             "done": bool(self.feed.finished),
             "err": self.err or (str(self.feed.error) if self.feed.error else None),
@@ -561,6 +575,9 @@ class Engine:
                 self.stop.wait(dt)
 
     def tick(self):
+        if self._recal.is_set():
+            self._recal.clear()
+            self._reset_calibration()
         snap = self.feed.snapshot()
         if snap is None:
             self._publish(self._base_frame())
@@ -613,19 +630,30 @@ class Engine:
 
         # текущая колонка спектра: короткое среднее последних пакетов
         kc = max(1, int(round(0.12 * self.fs)))
-        col = sm[-kc:].mean(axis=0)
+        col_raw = sm[-kc:].mean(axis=0).astype(np.float32)
 
-        lo, hi = np.percentile(sm[-max(4, int(round(2.0 * self.fs))):], [3, 97])
-        lo, hi = float(lo), float(hi)
-        if not np.isfinite(lo) or not np.isfinite(hi) or hi - lo < 1e-6:
-            lo, hi = float(np.min(col)), float(np.max(col)) + 1e-6
-        if self._vmin is None:
-            self._vmin, self._vmax = lo, hi
-        else:                                  # сглаживание контраста, без мигания
-            self._vmin = 0.8 * self._vmin + 0.2 * lo
-            self._vmax = 0.8 * self._vmax + 0.2 * hi
-        if self._vmax - self._vmin < 1e-6:
-            self._vmax = self._vmin + 1e-6
+        # --- тепловая карта: каждая поднесущая нормируется к своему фону ---
+        # Сырые амплитуды разных поднесущих различаются в разы (у ESP32-S3
+        # вторая половина 128-точечного отчёта всегда ярче), поэтому общая
+        # нормировка по кадру оставляла статичную яркую полосу и гасила
+        # движение. Считаем отклонение каждой поднесущей от её собственного
+        # скользящего базового уровня в единицах её же разброса (MAD), затем
+        # мягко клиппируем tanh: шум покоя уходит в 0, движение насыщается в 1.
+        if self._sub_base is None or self._sub_base.shape != col_raw.shape:
+            self._sub_base = np.median(sm, axis=0).astype(np.float32)
+            dev = np.abs(sm - self._sub_base)
+            self._sub_scale = np.maximum(
+                np.median(dev, axis=0).astype(np.float32) * 1.4826, 1e-4)
+        res = col_raw - self._sub_base
+        z = res / np.maximum(self._sub_scale, 1e-4)
+        heat = np.tanh(np.maximum(np.abs(z) - 1.3, 0.0) / 2.4).astype(np.float32)
+        # база и масштаб подстраиваются только там, где движения нет: иначе
+        # длинная ходьба «съедает» контраст за десяток секунд
+        gate = np.abs(z) < 2.5
+        self._sub_base[gate] += 0.02 * res[gate]
+        self._sub_scale[gate] += 0.02 * (np.abs(res[gate]) - self._sub_scale[gate])
+        self._sub_scale = np.maximum(self._sub_scale, 1e-4)
+        col = heat
 
         # вертикальный масштаб сейсмографа
         top = float(np.percentile(ratio_s, 99.5)) * 1.12
@@ -645,9 +673,9 @@ class Engine:
         frame = self._base_frame()
         frame.update({
             "ratio": round(cur_ratio, 3),
-            "col": [round(float(v), 2) for v in col],
-            "vmin": round(self._vmin, 4),
-            "vmax": round(self._vmax, 4),
+            "col": [round(float(v), 3) for v in col],
+            "vmin": 0.0,                       # карта нормирована по поднесущим
+            "vmax": 1.0,
             "seis": [round(float(v), 3) for v in ys],
             "seis_span": round(span, 3),
             "ylim": round(float(max(self._ylim, 1e-6)), 3),
@@ -690,7 +718,11 @@ class Engine:
                     self.sub = str(exc)
                     return
             try:
-                label, conf = pred.predict(window)
+                if hasattr(pred, "predict_proba"):
+                    label, conf, probs = pred.predict_proba(window)
+                else:
+                    label, conf = pred.predict(window)
+                    probs = {str(label): float(conf)}
             except Exception as exc:
                 self.tone = "move"
                 self.err = "модель: %s" % exc
@@ -700,6 +732,7 @@ class Engine:
             self._last_pred = self.feed.total
             self.label = label
             self.conf = float(conf)
+            self.probs = probs
             self.err = None
         if self.label is None:
             self.tone = "wait"
@@ -710,7 +743,7 @@ class Engine:
         self.status = "КЛАСС: %s" % self.label
         adapt = (" · окно %s" % self.adapt_note) if self.adapt_note else ""
         self.sub = "уверенность %s %% · окно %s с · %d поднесущих%s" % (
-            _ru(100.0 * self.conf, 0), _ru(self.args.win, 1), self.n_sub, adapt)
+            _ru(100.0 * self.conf, 1), _ru(self.args.win, 1), self.n_sub, adapt)
 
     def set_view(self, mode):
         """Переключить отображение: класс модели ↔ физический детектор.
@@ -734,6 +767,33 @@ class Engine:
                         else "переключено на физический детектор")
             return True
 
+    def recalibrate(self):
+        """Запросить сброс фона: движок выполнит его в своём потоке.
+
+        Медиана дисперсии, фон поднесущих и контраст карты сбрасываются, затем
+        заново набирается калибровка 3 с — без перезапуска сервера и потока.
+        """
+        self._recal.set()
+        return {"ok": True, "calib_s": CAL_SECONDS}
+
+    def _reset_calibration(self):
+        self._cal = []
+        self._consumed = self.feed.total
+        self.baseline = None
+        self._base_roll = None
+        self._ylim = None
+        self._vmin = None
+        self._vmax = None
+        self._sub_base = None
+        self._sub_scale = None
+        self.label = None
+        self.conf = 0.0
+        self.probs = {}
+        self._last_pred = 0
+        self.tone = "wait"
+        self.status = "КАЛИБРОВКА ФОНА…"
+        self.sub = "держите эфир в покое %s с после сброса" % _ru(CAL_SECONDS, 0)
+
 
 # ==========================================================================
 # HTTP: страница, SSE-поток, служебные ручки
@@ -743,8 +803,25 @@ def _sse_bytes(obj):
                                   separators=(",", ":")).encode("utf-8") + b"\n\n"
 
 
-def make_handler(engine, meta, recorder):
+WEB_MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".webp": "image/webp",
+    ".woff2": "font/woff2",
+    ".ico": "image/x-icon",
+    ".map": "application/json; charset=utf-8",
+}
+
+
+def make_handler(engine, meta, recorder, web_dir=None):
     page = render_page(meta).encode("utf-8")
+    web_root = os.path.abspath(web_dir) if web_dir else None
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "csi-demo/1.1"
@@ -781,8 +858,38 @@ def make_handler(engine, meta, recorder):
                 return None
             return obj if isinstance(obj, dict) else None
 
+        def _static(self):
+            """Отдать собранный фронтенд из --web-dir; False — не наш путь."""
+            if not web_root:
+                return False
+            rel = os.path.normpath(urlsplit(self.path).path.lstrip("/"))
+            if rel in (".", "index.html"):
+                rel = "index.html"
+            full = os.path.abspath(os.path.join(web_root, rel))
+            if not full.startswith(web_root + os.sep) and full != web_root:
+                self._plain(404, "not found")
+                return True
+            if not os.path.isfile(full):
+                return False          # не наш файл: пусть решают роуты ниже
+            ctype = WEB_MIME.get(os.path.splitext(full)[1].lower(),
+                                 "application/octet-stream")
+            with open(full, "rb") as fh:
+                raw = fh.read()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+            return True
+
         def do_GET(self):
             path = urlsplit(self.path).path
+            if path == "/meta":
+                return self._plain(200, json.dumps(meta, ensure_ascii=False),
+                                   "application/json; charset=utf-8")
+            if self._static():
+                return
             if path in ("/", "/index.html"):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -825,6 +932,8 @@ def make_handler(engine, meta, recorder):
             if path == "/api/record/stop":
                 res = recorder.stop()
                 return self._json(200 if res.get("ok") else 409, res)
+            if path == "/api/recalibrate":
+                return self._json(200, engine.recalibrate())
             if path == "/api/mode":
                 ok = engine.set_view(body.get("mode", "sensor"))
                 return self._json(200 if ok else 409,
@@ -902,7 +1011,8 @@ def build_server(args, host, port):
         "threshold": None if (args.model or args.torch) else THRESHOLD_RATIO,
         "raw_dir": recorder.raw_dir,
     }
-    handler = make_handler(engine, meta, recorder)
+    handler = make_handler(engine, meta, recorder,
+                           web_dir=getattr(args, "web_dir", None))
     srv = ThreadingHTTPServer((host, port), handler)
     srv.daemon_threads = True
     return srv, engine, feed, recorder
@@ -949,11 +1059,12 @@ def run_smoke(args):
         with opener.open(base + "/", timeout=10) as r:
             body = r.read().decode("utf-8")
             status = r.status
-        ok_page = (status == 200 and len(body) > 5000
-                   and "--background" in body and "<canvas" in body)
+        ok_page = (status == 200 and len(body) > 2000
+                   and ("--background" in body or "/assets/" in body)
+                   and "<canvas" in body)
         print("smoke: GET / -> %d, %d байт, canvas %s, shadcn-токены %s"
               % (status, len(body), "да" if "<canvas" in body else "нет",
-                 "да" if "--background" in body else "нет"))
+                 "да" if ("--background" in body or "/assets/" in body) else "нет"))
         if not ok_page:
             raise SystemExit("smoke: страница не похожа на дашборд")
 
@@ -977,13 +1088,17 @@ def run_smoke(args):
             raise SystemExit("smoke: за 20 с не пришёл кадр с данными")
 
         need = ("seq", "mode", "tone", "status", "ratio", "col", "seis",
-                "seis_span", "ylim", "pps", "n_sub", "history")
+                "seis_span", "ylim", "pps", "n_sub", "history",
+                "probs", "classes")
         missing = [k for k in need if k not in frame]
         if missing:
             raise SystemExit("smoke: в кадре нет полей %s" % ", ".join(missing))
         if len(frame["col"]) != frame["n_sub"]:
             raise SystemExit("smoke: колонка %d значений при n_sub=%d"
                              % (len(frame["col"]), frame["n_sub"]))
+        hot = [v for v in frame["col"] if v > 1.0 + 1e-6 or v < -1e-6]
+        if hot:
+            raise SystemExit("smoke: тепловая карта не в 0..1: %r" % hot[:3])
         if not frame["seis"]:
             raise SystemExit("smoke: пустая история сейсмографа")
         print("smoke: кадр #%d — режим %s, статус «%s», поднесущих %d, "
@@ -1003,6 +1118,55 @@ def run_smoke(args):
                     raise SystemExit("smoke: /api/mode %s -> %r" % (want, res))
             print("smoke: переключение model ↔ sensor через /api/mode OK "
                   "(окно %s)" % (engine.adapt_note or "без приведения"))
+
+            # --- вероятности всех классов в кадре (4 полоски в UI) ---
+            prof = None
+            deadline = time.time() + 8.0
+            while time.time() < deadline:
+                with opener.open(base + "/state", timeout=10) as r:
+                    fr = json.loads(r.read().decode("utf-8"))
+                if fr.get("probs"):
+                    prof = fr
+                    break
+                time.sleep(0.25)
+            if prof is None:
+                raise SystemExit("smoke: за 8 с модель не отдала probs")
+            keys = list(prof["probs"])
+            if sorted(keys) != sorted(prof["classes"]):
+                raise SystemExit("smoke: probs %r не совпадают с классами %r"
+                                 % (keys, prof["classes"]))
+            total = sum(prof["probs"].values())
+            if abs(total - 1.0) > 0.02:
+                raise SystemExit("smoke: сумма вероятностей %.3f" % total)
+            if prof["label"] not in prof["probs"]:
+                raise SystemExit("smoke: метка %r вне probs" % prof["label"])
+            print("smoke: probs %s — сумма %.3f, метка %s уверенность %.1f %%"
+                  % (" ".join("%s=%.3f" % kv for kv in prof["probs"].items()),
+                     total, prof["label"], 100.0 * prof["conf"]))
+
+        # --- «Сброс фона»: калибровка заново без перезапуска сервера ---
+        req = urllib.request.Request(
+            base + "/api/recalibrate", data=b"{}",
+            headers={"Content-Type": "application/json"}, method="POST")
+        with opener.open(req, timeout=5) as r:
+            rc = json.loads(r.read().decode("utf-8"))
+        if not rc.get("ok") or float(rc.get("calib_s") or 0) <= 0:
+            raise SystemExit("smoke: /api/recalibrate -> %r" % rc)
+        fresh = None
+        deadline = time.time() + 6.0
+        while time.time() < deadline:
+            with opener.open(base + "/state", timeout=10) as r:
+                fr = json.loads(r.read().decode("utf-8"))
+            calib = fr.get("calib") or [True, 0, 1]
+            if not calib[0]:
+                fresh = fr
+                break
+            time.sleep(0.2)
+        if fresh is None:
+            raise SystemExit("smoke: /api/recalibrate не сбросил калибровку")
+        print("smoke: POST /api/recalibrate OK — новая калибровка %s с, "
+              "набрано %d из %d"
+              % (_ru(rc["calib_s"], 0), fresh["calib"][1], fresh["calib"][2]))
 
         # --- цикл записи и экспорта CSV точно так же, как из шапки UI ---
         made = None
@@ -1087,6 +1251,8 @@ def build_parser():
     src.add_argument("--replay", help="CSV-файл вместо порта (проверка без железа)")
     ap.add_argument("--baud", type=int, default=921600, help="скорость порта")
     ap.add_argument("--speed", type=float, default=1.0, help="ускорение --replay")
+    ap.add_argument("--loop", action="store_true",
+                    help="повторять --replay по кругу без паузы (для защиты)")
     ap.add_argument("--fs", type=float, required=True, help="пакетов в секунду")
     ap.add_argument("--win", type=float, default=1.0, help="окно модели, с")
     ap.add_argument("--smooth", type=float, default=0.3, help="сглаживание, с")
@@ -1099,6 +1265,9 @@ def build_parser():
     ap.add_argument("--http-port", type=int, default=8765, help="порт HTTP-сервера")
     ap.add_argument("--raw-dir", default=DEFAULT_RAW_DIR,
                     help="куда писать CSV из кнопки «Запись»")
+    ap.add_argument("--web-dir", default=None,
+                    help="каталог собранного фронтенда (web/dist): отдавать его "
+                         "вместо встроенной страницы")
     ap.add_argument("--no-browser", action="store_true", help="не открывать браузер")
     ap.add_argument("--smoke-test", action="store_true",
                     help="поднять сервер на случайном порту, проверить страницу, "
@@ -1114,6 +1283,10 @@ def main():
         raise SystemExit("--history должен быть > 0")
     if args.win <= 0:
         raise SystemExit("--win должен быть > 0")
+    if args.loop and not args.replay:
+        raise SystemExit("--loop работает только вместе с --replay")
+    if args.loop and args.speed <= 0:
+        raise SystemExit("--speed должен быть > 0")
     if args.smoke_test:
         return run_smoke(args)
 

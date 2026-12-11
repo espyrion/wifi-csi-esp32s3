@@ -46,20 +46,29 @@ class Predictor:
             self.model.load_state_dict(ckpt["state_dict"])
             self.model.eval()
 
-    def predict(self, window):
-        """window: (поднесущих, отсчётов)"""
+    def predict_proba(self, window):
+        """window: (поднесущих, отсчётов) -> (метка, уверенность, вероятности).
+
+        Третий элемент — словарь по всем классам модели в порядке self.classes,
+        его отдаёт SSE (/events), из него UI рисует 4 полоски вероятностей.
+        """
         if self.backend == "rf":
             x = extract_one(window).reshape(1, -1)
             proba = self.model.predict_proba(x)[0]
-            idx = int(np.argmax(proba))
-            return self.classes[idx], float(proba[idx])
-        import torch
-        x = (window[None, :, :] - self.mean) / self.std
-        with torch.no_grad():
-            proba = torch.softmax(self.model(torch.from_numpy(x).float()),
-                                  dim=1)[0].numpy()
+        else:
+            import torch
+            x = (window[None, :, :] - self.mean) / self.std
+            with torch.no_grad():
+                proba = torch.softmax(self.model(torch.from_numpy(x).float()),
+                                      dim=1)[0].numpy()
         idx = int(np.argmax(proba))
-        return self.classes[idx], float(proba[idx])
+        probs = {str(c): float(p) for c, p in zip(self.classes, proba)}
+        return self.classes[idx], float(proba[idx]), probs
+
+    def predict(self, window):
+        """window: (поднесущих, отсчётов)"""
+        label, conf, _probs = self.predict_proba(window)
+        return label, conf
 
 
 def packets_from_port(port, baud):

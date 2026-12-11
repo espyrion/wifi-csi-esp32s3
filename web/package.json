@@ -1,0 +1,19 @@
+{
+  "name": "wifi-csi-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Wi-Fi CSI dashboard frontend (Vite + Anime.js, tuned with @animatorkit/editor)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "animejs": "^5.0.1"
+  },
+  "devDependencies": {
+    "@animatorkit/editor": "^1.1.0",
+    "vite": "^8.4.2"
+  }
+}
