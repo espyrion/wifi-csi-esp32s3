@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wi-Fi CSI · демо</title>
+  <script type="module" crossorigin src="/assets/index-C9XMOU7m.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BDAAVIRp.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="left">
+      <span class="dot" id="dot"></span>
+      <span class="live num" id="live">ОЖИДАНИЕ ПОТОКА</span>
+      <span class="badge" id="modeBadge"><span class="mark"></span><span id="modeText">Сенсор</span></span>
+      <span class="badge" id="srcBadge"></span>
+      <span class="badge warn" id="doneBadge" hidden>поток завершён</span>
+    </div>
+    <div class="controls">
+      <div class="seg" id="modeSeg" hidden title="отображение результата">
+        <button type="button" data-mode="model">1D-CNN</button>
+        <button type="button" data-mode="sensor">Сенсор</button>
+      </div>
+      <select class="sel" id="recLabel" title="метка записываемого класса">
+        <option value="rest">rest</option>
+        <option value="sit_stand">sit_stand</option>
+        <option value="walk">walk</option>
+        <option value="wave">wave</option>
+        <option value="none">none</option>
+      </select>
+      <button class="btn" id="recBtn" type="button" title="начать запись потока в CSV">
+        <span class="led" id="recLed" hidden></span><span id="recTxt">Запись</span>
+      </button>
+      <span class="recstat" id="recStat" hidden><span class="led"></span>REC <b id="recTime">00:00</b>
+        <span class="num" id="recRows">· 0 пак.</span></span>
+      <button class="btn ghost" id="resetBtn" type="button"
+              title="сбросить накопленный фон и заново откалибровать канал (3 с)">Сброс фона</button>
+      <button class="btn" id="dlBtn" type="button" disabled title="скачать последний CSV">Экспорт CSV</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Статус канала</span>
+        <span class="card-hint num" id="idx">индекс —</span>
+      </div>
+      <div class="status">
+        <div class="pillrow">
+          <div class="pill" id="pill">ОЖИДАНИЕ ПОТОКА CSI…</div>
+          <span class="pill-tag" id="pillTag" hidden>walk</span>
+        </div>
+        <div class="sub" id="sub">подключите плату или запустите --replay</div>
+        <div class="conf" id="conf" hidden>
+          <div class="conf-track"><div class="conf-fill" id="confFill"></div></div>
+          <span class="conf-val num" id="confVal">—</span>
+        </div>
+        <div class="probs" id="probs" hidden>
+          <div class="prob" data-k="rest">
+            <span class="pl">Покой</span>
+            <span class="track"><i class="fill" id="pbRest"></i></span>
+            <span class="pv num" id="pvRest">0,0 %</span>
+          </div>
+          <div class="prob" data-k="sit_stand">
+            <span class="pl">Приседания</span>
+            <span class="track"><i class="fill" id="pbSit"></i></span>
+            <span class="pv num" id="pvSit">0,0 %</span>
+          </div>
+          <div class="prob" data-k="walk">
+            <span class="pl">Ходьба</span>
+            <span class="track"><i class="fill" id="pbWalk"></i></span>
+            <span class="pv num" id="pvWalk">0,0 %</span>
+          </div>
+          <div class="prob" data-k="wave">
+            <span class="pl">Взмахи</span>
+            <span class="track"><i class="fill" id="pbWave"></i></span>
+            <span class="pv num" id="pvWave">0,0 %</span>
+          </div>
+        </div>
+      </div>
+      <canvas id="beam"></canvas>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Спектр 128 поднесущих OFDM</span>
+        <span class="card-hint num" id="heatHint">128 × 10 с</span>
+      </div>
+      <canvas id="heat"></canvas>
+    </section>
+
+    <section class="card wide">
+      <div class="card-head">
+        <span class="card-title">Сейсмограф эфира</span>
+        <span class="card-hint">
+          активность × к фону · последние <span class="num" id="histTxt">10</span> с<span id="thrHint">
+          · порог <span class="num" id="thrTxt">2,5</span>×</span>
+        </span>
+      </div>
+      <canvas id="seis"></canvas>
+    </section>
+  </main>
+</div>
+
+</body>
+</html>

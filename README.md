@@ -117,7 +117,7 @@ flowchart LR
 
 </details>
 
-Источник цифр — [`results/cnn_real_metrics.json`](results/cnn_real_metrics.json) (`test.per_class`, `test.confusion_matrix`); сама модель — `results/cnn_model.pt` (в git не входит, `*.pt` в `.gitignore`).
+Источник цифр — [`results/cnn_real_metrics.json`](results/cnn_real_metrics.json) (`test.per_class`, `test.confusion_matrix`); сама модель — [`results/cnn_model.pt`](results/cnn_model.pt) (165 КБ, лежит в репозитории как исключение из правила `*.pt`, чтобы дашборд запускался сразу после клона).
 
 ## Автономный Edge AI на C99 (`firmware/csi_edge`)
 
@@ -154,6 +154,22 @@ python src/demo_web.py --replay data/raw/v1/20261111_p1_05_wave.csv --fs 95
 # проверить без браузера (страница + кадр SSE + цикл записи CSV):
 python src/demo_web.py --smoke-test --replay data/raw/v1/20261111_p1_05_wave.csv --fs 95
 ```
+
+Одной командой всё сразу (синтетика, `--loop`, 1D‑CNN и React‑сборка, если они в дереве):
+
+```bash
+./scripts/demo.sh                  # порт 8765
+./scripts/demo.sh path/to.csv 100  # своя запись и её реальная частота
+```
+
+**Полный вид дашборда** — переключатель Сенсор / 1D‑CNN, четыре вероятности и графики shadcn/ui — это два флага: `--torch results/cnn_model.pt --web-dir web/dist`. Веса (165 КБ) и собранный фронтенд (68 КБ) идут в репозитории, так что после `pip install -r requirements.txt` ничего доставлять не нужно; встроенная страница без этих флагов умеет только сенсор ПОКОЙ / ДВИЖЕНИЕ:
+
+```bash
+python src/demo_web.py --replay data/raw/v1/20261111_p1_05_wave.csv --fs 95 --loop \
+    --torch results/cnn_model.pt --web-dir web/dist
+```
+
+`results/rf_model.joblib` (176 МБ) в git не входит — режим Random Forest включается только со своей моделью.
 
 Реальную запись воспроизводят так же: `--replay <файл>.csv --fs <реальная частота>`; при записи без модели дашборд работает как сенсор движения.
 

@@ -46,6 +46,10 @@ results/*.npz
 results/**/*.pt
 results/**/*.joblib
 results/**/*.npz
+# Исключение из правила выше: веса 1D-CNN весят 165 КБ и нужны, чтобы
+# `--torch results/cnn_model.pt` работал сразу после клона, без обучения.
+# Random Forest (results/rf_model.joblib, 176 МБ) в git не идёт.
+!results/cnn_model.pt
 
 # ---------- Прошивки ----------
 # Исходники, sdkconfig и SHA256SUMS.txt остаются в git; .bin — ассеты GitHub Release.
@@ -56,11 +60,13 @@ build/
 sdkconfig.old
 
 # ---------- Фронтенд ----------
-# web/node_modules ставится локально `npm ci`; web/dist собирается `npm run build`
-# и на устройство уходит копией, в git держим только исходники web/.
+# web/node_modules ставится локально `npm ci`. Собранный бандл web/dist (68 КБ)
+# лежит в git, чтобы дашборд `--web-dir web/dist` открывался сразу после клона
+# без Node.js; пересобрать после правок в web/src: cd web && npm ci && npm run build
 node_modules/
-web/dist/
 web/node_modules/
+!web/dist/
+!web/dist/**
 
 # ---------- Документы ----------
 # .docx генерируются скриптами scripts/build_*.py и в git не хранятся.
